@@ -9,7 +9,7 @@ class AuctionSerializer(serializers.ModelSerializer):
 
         # Wszystkie pola modelu mają być widoczne w API
         fields = "__all__"
-        read_only_fields = ["current_price"]
+        read_only_fields = ["current_price", "owner"]
 
     def validate(self, data):
         start_date = data.get("start_date")
