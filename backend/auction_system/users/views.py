@@ -4,18 +4,21 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 from django.contrib.auth import authenticate
 from rest_framework.authtoken.models import Token
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.authentication import TokenAuthentication
 
 from .serializers import RegisterSerializer, LoginSerializer
 
 class RegisterView(APIView):
+    permission_classes = [AllowAny]
+
     @extend_schema(
         request=RegisterSerializer,
         responses={201: RegisterSerializer},
     )
     
     def post(self, request):
+
         serializer = RegisterSerializer(data=request.data)
 
         if serializer.is_valid():
@@ -36,11 +39,13 @@ class RegisterView(APIView):
         )
 
 class SecureLoginView(APIView):
+    permission_classes = [AllowAny]
 
     @extend_schema(
         request=LoginSerializer,
         responses={200: None},
     )
+
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -66,6 +71,20 @@ class SecureLoginView(APIView):
                 "username": user.username,
                 "token": token.key,
             },
+            status=status.HTTP_200_OK,
+        )
+
+class LogoutView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        token = request.auth
+
+        token.delete()
+
+        return Response(
+            {"message": "Wylogowano pomyślnie"},
             status=status.HTTP_200_OK,
         )
 
