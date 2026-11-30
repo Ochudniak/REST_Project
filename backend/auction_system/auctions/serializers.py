@@ -9,7 +9,7 @@ class AuctionSerializer(serializers.ModelSerializer):
 
         # Wszystkie pola modelu mają być widoczne w API
         fields = "__all__"
-        read_only_fields = ["current_price", "owner"]
+        read_only_fields = ["current_price", "owner", "winner", "is_resolved"]
 
     def validate(self, data):
         start_date = data.get("start_date")
@@ -31,4 +31,4 @@ class BidSerializer(serializers.ModelSerializer):
     class Meta:
         model = Bid
         fields = "__all__"
-        read_only_fields = ["auction"]
+        read_only_fields = ["auction", "bidder", "created_at"]

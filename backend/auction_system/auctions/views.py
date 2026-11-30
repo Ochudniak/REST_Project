@@ -101,7 +101,10 @@ class BidListCreateView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        bid = serializer.save(auction=auction)
+        if auction.owner == request.user:
+            return Response({"message": "Nie mozesz licytowc swojej aukcji."}, status=status.HTTP_403_FORBIDDEN)
+
+        bid = serializer.save(auction=auction, bidder=request.user)
 
         auction.current_price = amount
         auction.save(update_fields=["current_price"])
