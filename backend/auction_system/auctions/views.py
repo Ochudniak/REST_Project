@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from django.db import transaction
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import ValidationError
 
 from .models import Auction, Bid
 from .serializers import AuctionSerializer, BidSerializer
@@ -40,11 +41,16 @@ class AuctionListCreateView(generics.ListCreateAPIView):
 
         return queryset
 
-
 class AuctionDetailView(generics.RetrieveUpdateDestroyAPIView):
     authentication_classes = [TokenAuthentication]
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
     serializer_class = AuctionSerializer
+
+    def perform_destroy(self, instance):
+        if instance.status != "planned":
+            raise ValidationError({"message": "Moge usuwac tylko zaplanowane aukcje."})
+
+        instance.delete()
 
     def get_queryset(self):
         update_auctions()
@@ -53,6 +59,8 @@ class AuctionDetailView(generics.RetrieveUpdateDestroyAPIView):
 # Widok do obsługi listowania i składania ofert
 # (obsługa `GET /auctions/{id}/bids` i `POST /auctions/{id}/bids`)
 class BidListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
     def get(self, request, auction_id):
         auction = get_object_or_404(Auction, id=auction_id)
 
