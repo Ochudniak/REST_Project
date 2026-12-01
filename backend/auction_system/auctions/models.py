@@ -1,5 +1,6 @@
 from django.db import models
 from django.utils import timezone
+from django.conf import settings
 
 
 class Auction(models.Model):
@@ -31,8 +32,23 @@ class Auction(models.Model):
     # Data zakończenia
     end_date = models.DateTimeField()
 
-    # Id właściciela
-    owner_id = models.IntegerField()
+    winner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="won_auctions",
+        null=True,
+        blank=True,
+    )
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="auctions",
+        null=True,
+        blank=True,
+    )
+
+    is_resolved = models.BooleanField(default=False)
 
     # Status aukcji
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="planned")
@@ -42,6 +58,7 @@ class Auction(models.Model):
 
     def update_status(self):
         now = timezone.now()
+        bids = Bid.objects.all().filter(auction=self, created_at__lt=self.end_date)
 
         if now < self.start_date:
             new_status = "planned"
@@ -54,11 +71,25 @@ class Auction(models.Model):
             self.status = new_status
             self.save(update_fields=["status"])
 
+        if self.status == "ended" and self.is_resolved == False:
+            highest_bid = bids.order_by("-amount").first()
+            self.is_resolved = True
+            if highest_bid is not None:
+                self.winner = highest_bid.bidder
+            self.save(update_fields=["winner", "is_resolved"])
+
 
 class Bid(models.Model):
     auction = models.ForeignKey(Auction, on_delete=models.CASCADE)
     amount = models.DecimalField(max_digits=10, decimal_places=2)
     created_at = models.DateTimeField(auto_now_add=True)
+    bidder = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="bids",
+        null=True,
+        blank=True,
+        )
 
     def __str__(self):
         return f"{self.auction} - {self.amount}"

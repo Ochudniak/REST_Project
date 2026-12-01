@@ -3,9 +3,13 @@ from rest_framework import generics, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.db import transaction
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import ValidationError
 
 from .models import Auction, Bid
 from .serializers import AuctionSerializer, BidSerializer
+from .permissions import IsOwnerOrReadOnly
 
 
 def update_auctions():
@@ -14,8 +18,13 @@ def update_auctions():
 
 
 class AuctionListCreateView(generics.ListCreateAPIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
     serializer_class = AuctionSerializer
 
+    def perform_create(self, serializer):
+        serializer.save(owner = self.request.user)
+    
     def get_queryset(self):
         update_auctions()
 
@@ -31,34 +40,27 @@ class AuctionListCreateView(generics.ListCreateAPIView):
             queryset = queryset.filter(status=status_param)
 
         return queryset
-
 
 class AuctionDetailView(generics.RetrieveUpdateDestroyAPIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
     serializer_class = AuctionSerializer
+
+    def perform_destroy(self, instance):
+        if instance.status != "planned":
+            raise ValidationError({"message": "Moge usuwac tylko zaplanowane aukcje."})
+
+        instance.delete()
 
     def get_queryset(self):
         update_auctions()
-
-        queryset = Auction.objects.all()
-
-        # Pobranie parametrów filtrowania z adresu URL
-        category = self.request.query_params.get("category")
-        status_param = self.request.query_params.get("status")
-
-        # Filtrowanie po kategorii
-        if category:
-            queryset = queryset.filter(category=category)
-
-        # Filtrowanie po statusie
-        if status_param:
-            queryset = queryset.filter(status=status_param)
-
-        return queryset
-
+        return Auction.objects.all()
 
 # Widok do obsługi listowania i składania ofert
 # (obsługa `GET /auctions/{id}/bids` i `POST /auctions/{id}/bids`)
 class BidListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
     def get(self, request, auction_id):
         auction = get_object_or_404(Auction, id=auction_id)
 
@@ -107,9 +109,14 @@ class BidListCreateView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        bid = serializer.save(auction=auction)
+        if auction.owner == request.user:
+            return Response({"message": "Nie mozesz licytowc swojej aukcji."}, status=status.HTTP_403_FORBIDDEN)
+
+        bid = serializer.save(auction=auction, bidder=request.user)
 
         auction.current_price = amount
         auction.save(update_fields=["current_price"])
 
         return Response(BidSerializer(bid).data, status=status.HTTP_201_CREATED)
+
+

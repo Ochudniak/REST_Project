@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "auctions",
     "drf_spectacular",
+    "rest_framework.authtoken",
 ]
 
 MIDDLEWARE = [
@@ -135,7 +136,14 @@ STATIC_URL = "static/"
 CORS_ALLOW_ALL_ORIGINS = True
 
 
-REST_FRAMEWORK = {"DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema"}
+REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
+        ],
+    "DEFAULT_PERMISSIONS_CLASSES": "rest_framework.permissions.IsAuthenticated",
+    }
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Auction System API",
