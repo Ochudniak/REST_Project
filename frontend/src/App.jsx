@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom"
 
 import Navbar from "./components/Navbar"
-import { UserProvider } from "./context/UserContext"
+import { UserProvider } from "./context/UserProvider"
 
 import HomePage from "./pages/HomePage"
 import LoginPage from "./pages/LoginPage"

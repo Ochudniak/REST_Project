@@ -2,6 +2,19 @@ import { useContext, useEffect, useMemo, useState } from "react"
 import api from "../api/api"
 import { UserContext } from "../context/UserContext"
 
+async function fetchAuctionBids(auctionList, signal) {
+  const entries = await Promise.all(auctionList.map(async ({ id }) => {
+    try {
+      const response = await api.get(`/auctions/${id}/bids/`, { signal })
+      return [id, response.data]
+    } catch {
+      return [id, []]
+    }
+  }))
+
+  return Object.fromEntries(entries)
+}
+
 function HomePage() {
   const { currentUser } = useContext(UserContext)
   const [activeTab, setActiveTab] = useState("all")
@@ -10,6 +23,7 @@ function HomePage() {
   const [error, setError] = useState(null)
   const [categoryFilter, setCategoryFilter] = useState("")
   const [statusFilter, setStatusFilter] = useState("")
+  const [refreshCount, setRefreshCount] = useState(0)
   const [bidAmounts, setBidAmounts] = useState({})
   const [editingId, setEditingId] = useState(null)
   const [editData, setEditData] = useState({})
@@ -46,10 +60,6 @@ function HomePage() {
   }
 
   useEffect(() => {
-    fetchAuctions()
-  }, [categoryFilter, statusFilter])
-
-  useEffect(() => {
     if (!createMessage && !formMessage) return
 
     const timer = setTimeout(() => {
@@ -60,40 +70,45 @@ function HomePage() {
     return () => clearTimeout(timer)
   }, [createMessage, formMessage])
 
-  const fetchAuctionBids = async (auctionList) => {
-    const bidsByAuction = {}
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    const params = {}
+    if (categoryFilter) params.category = categoryFilter
+    if (statusFilter) params.status = statusFilter
 
-    await Promise.all(
-      auctionList.map(async (auction) => {
-        try {
-          const response = await api.get(`/auctions/${auction.id}/bids/`)
-          bidsByAuction[auction.id] = response.data
-        } catch (err) {
-          bidsByAuction[auction.id] = []
-        }
+    api.get("/auctions/", { params, signal })
+      .then(async ({ data }) => {
+        if (signal.aborted) return
+        setAuctions(data)
+        const bids = await fetchAuctionBids(data, signal)
+        if (!signal.aborted) setAuctionBids(bids)
       })
-    )
+      .catch(() => {
+        if (!signal.aborted) setError("Nie udało się pobrać aukcji.")
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoading(false)
+      })
 
-    setAuctionBids(bidsByAuction)
-  }
+    return () => controller.abort()
+  }, [categoryFilter, statusFilter, refreshCount])
 
-  const fetchAuctions = async () => {
+  const startLoading = () => {
     setLoading(true)
     setError(null)
+  }
 
-    try {
-      const params = {}
-      if (categoryFilter) params.category = categoryFilter
-      if (statusFilter) params.status = statusFilter
+  const changeFilters = (category, status) => {
+    if (category === categoryFilter && status === statusFilter) return
+    startLoading()
+    setCategoryFilter(category)
+    setStatusFilter(status)
+  }
 
-      const response = await api.get("/auctions/", { params })
-      setAuctions(response.data)
-      await fetchAuctionBids(response.data)
-    } catch (err) {
-      setError("Nie udało się pobrać aukcji.")
-    } finally {
-      setLoading(false)
-    }
+  const refreshAuctions = () => {
+    startLoading()
+    setRefreshCount((count) => count + 1)
   }
 
   const handleBidChange = (auctionId, value) => {
@@ -118,9 +133,9 @@ function HomePage() {
         user_email: currentUser.email
       })
       setFormMessage("Oferta została przyjęta.")
-      fetchAuctions()
+      refreshAuctions()
       setBidAmounts((prev) => ({ ...prev, [auctionId]: "" }))
-    } catch (err) {
+    } catch {
       setFormMessage("Oferta nie została przyjęta. Sprawdź kwotę i status aukcji.")
     }
   }
@@ -160,8 +175,8 @@ function HomePage() {
         start_date: "",
         end_date: ""
       })
-      fetchAuctions()
-    } catch (err) {
+      refreshAuctions()
+    } catch {
       setCreateMessage("Nie udało się utworzyć aukcji. Sprawdź dane i spróbuj ponownie.")
     }
   }
@@ -202,8 +217,8 @@ function HomePage() {
       setFormMessage("Aukcja została zaktualizowana.")
       setEditingId(null)
       setEditData({})
-      fetchAuctions()
-    } catch (err) {
+      refreshAuctions()
+    } catch {
       setFormMessage("Nie udało się zaktualizować aukcji.")
     }
   }
@@ -214,8 +229,8 @@ function HomePage() {
     try {
       await api.delete(`/auctions/${auctionId}/`)
       setFormMessage("Aukcja została usunięta.")
-      fetchAuctions()
-    } catch (err) {
+      refreshAuctions()
+    } catch {
       setFormMessage("Nie udało się usunąć aukcji.")
     }
   }
@@ -238,8 +253,7 @@ function HomePage() {
           }}
           onClick={() => {
             setActiveTab("all")
-            setCategoryFilter("")
-            setStatusFilter("")
+            changeFilters("", "")
           }}
         >
           Wszystkie aukcji
@@ -274,7 +288,7 @@ function HomePage() {
             <div>
               <label>
                 Kategoria:
-                <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+                <select value={categoryFilter} onChange={(e) => changeFilters(e.target.value, statusFilter)}>
                   <option value="">Wszystkie</option>
                   {categories.map((category) => (
                     <option key={category} value={category}>
@@ -288,7 +302,7 @@ function HomePage() {
             <div>
               <label>
                 Status:
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                <select value={statusFilter} onChange={(e) => changeFilters(categoryFilter, e.target.value)}>
                   <option value="">Wszystkie</option>
                   <option value="active">Active</option>
                   <option value="scheduled">Scheduled</option>
