@@ -16,7 +16,7 @@ jobs:
 
     services:
       db:
-        image: postgres:17
+        image: postgres:17 
         env:
           POSTGRES_DB: auction_db
           POSTGRES_USER: auction_user
