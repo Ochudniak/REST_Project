@@ -2,10 +2,35 @@ name: Django Backend Tests
 
 on:
   push:
+    branches_ignore:
+      - main
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      DJANGO_SECRET_KEY: ci-test-only-key
+      POSTGRES_DB: auction_db
+      POSTGRES_USER: auction_user
+      POSTGRES_PASSWORD: ci_test_password
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+
+    services:
+      db:
+        image: postgres:17 
+        env:
+          POSTGRES_DB: auction_db
+          POSTGRES_USER: auction_user
+          POSTGRES_PASSWORD: ci_test_password
+
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U auction_user -d auction_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Checkout repository

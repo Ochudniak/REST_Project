@@ -5,21 +5,23 @@ import { UserContext } from "../context/UserContext"
 
 function ProfilePage() {
     const { currentUser, setCurrentUser } = useContext(UserContext)
-    const [name, setName] = useState("")
-    const [email, setEmail] = useState("")
-    const [password, setPassword] = useState("")
-    const [message, setMessage] = useState(null)
-    const [error, setError] = useState(null)
     const navigate = useNavigate()
 
     useEffect(() => {
-        if (!currentUser) {
-            navigate("/login")
-            return
-        }
-        setName(currentUser.name || "")
-        setEmail(currentUser.email || "")
+        if (!currentUser) navigate("/login")
     }, [currentUser, navigate])
+
+    if (!currentUser) return null
+
+    return <ProfileForm key={currentUser.id} currentUser={currentUser} setCurrentUser={setCurrentUser} navigate={navigate} />
+}
+
+function ProfileForm({ currentUser, setCurrentUser, navigate }) {
+    const [name, setName] = useState(currentUser.name || "")
+    const [email, setEmail] = useState(currentUser.email || "")
+    const [password, setPassword] = useState("")
+    const [message, setMessage] = useState(null)
+    const [error, setError] = useState(null)
 
     const handleSubmit = async (event) => {
         event.preventDefault()
@@ -39,6 +41,8 @@ function ProfilePage() {
         try {
             const response = await api.put(`/users/${currentUser.id}/`, payload)
             setCurrentUser(response.data)
+            setName(response.data.name || "")
+            setEmail(response.data.email || "")
             setPassword("")
             setMessage("Dane konta zostały zaktualizowane.")
         } catch (err) {
@@ -58,13 +62,9 @@ function ProfilePage() {
             await api.delete(`/users/${currentUser.id}/`)
             setCurrentUser(null)
             navigate("/")
-        } catch (err) {
+        } catch {
             setError("Nie udało się usunąć konta. Spróbuj ponownie.")
         }
-    }
-
-    if (!currentUser) {
-        return null
     }
 
     return (

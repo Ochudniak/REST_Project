@@ -16,7 +16,7 @@ function LoginPage() {
       try {
         const response = await api.get("/users/")
         setUsers(response.data)
-      } catch (err) {
+      } catch {
         setError("Nie udało się pobrać użytkowników.")
       }
     }
