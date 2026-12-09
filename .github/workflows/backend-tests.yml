@@ -2,7 +2,7 @@ name: Django Backend Tests
 
 on:
   push:
-    branches_ignore:
+    branches-ignore:
       - main
 
 jobs:
