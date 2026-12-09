@@ -1,12 +1,13 @@
 set -e
 
-PROJECT_ROOT="/mnt/c/Users/CYCUC/Documents/MLik/REST_Project"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 
 cd "$PROJECT_ROOT/backend/auction_system"
 
 echo "Backend build"
 
-docker compose build backend
+docker compose build 
 
 docker compose run --rm backend python manage.py test
 

@@ -11,7 +11,7 @@ import ProfilePage from "./pages/ProfilePage"
 function App() {
   return (
     <UserProvider>
-      <BrowserRouter basename="/REST_Project">
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Navbar />
         <Routes>
           <Route path="/" element={<HomePage />} />
