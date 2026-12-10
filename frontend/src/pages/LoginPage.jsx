@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import api from "../api/api"
 import { UserContext } from "../context/UserContext"
+import keycloak from "../auth/keycloak"
 
 function LoginPage() {
   const { setCurrentUser } = useContext(UserContext)
@@ -48,6 +49,14 @@ function LoginPage() {
     <div style={styles.container}>
       <h2>Login</h2>
       <p>Wprowadź email użytkownika, aby się zalogować.</p>
+
+      {keycloak.authenticated ? (
+        <p>Zalogowano przez Keycloak jako {keycloak.tokenParsed?.preferred_username}</p>
+      ) : (
+        <button type="button" onClick={() => keycloak.login()}>
+          Zaloguj przez Keycloak
+        </button>
+      )}
 
       <form onSubmit={handleSubmit} style={styles.form}>
         <input

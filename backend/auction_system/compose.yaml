@@ -1,4 +1,15 @@
 services:
+  keycloak_data:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    ports:
+      - "8081:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+
   frontend:
     build:
       context: ../../frontend
@@ -23,6 +34,8 @@ services:
     ports:
       - "8001:8000"
     environment:
+      KEYCLOAK_ISSUER: http://localhost:8081/realms/auction
+      KEYCLOAK_JWKS_URL: http://keycloak_data:8080/realms/auction/protocol/openid-connect/certs
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       POSTGRES_DB: auction_db
       POSTGRES_USER: auction_user
@@ -33,3 +46,4 @@ services:
 
 volumes:
   postgres_data:
+  keycloak_data:

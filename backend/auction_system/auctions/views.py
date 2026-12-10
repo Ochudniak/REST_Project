@@ -6,6 +6,7 @@ from django.db import transaction
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.exceptions import ValidationError
+from users.authentication import KeycloakAuthentication
 
 from .models import Auction, Bid
 from .serializers import AuctionSerializer, BidSerializer
@@ -18,7 +19,7 @@ def update_auctions():
 
 
 class AuctionListCreateView(generics.ListCreateAPIView):
-    authentication_classes = [TokenAuthentication]
+    authentication_classes = [TokenAuthentication, KeycloakAuthentication]
     permission_classes = [IsAuthenticated]
     serializer_class = AuctionSerializer
 
@@ -42,7 +43,7 @@ class AuctionListCreateView(generics.ListCreateAPIView):
         return queryset
 
 class AuctionDetailView(generics.RetrieveUpdateDestroyAPIView):
-    authentication_classes = [TokenAuthentication]
+    authentication_classes = [TokenAuthentication, KeycloakAuthentication]
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
     serializer_class = AuctionSerializer
 
