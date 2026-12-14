@@ -5,7 +5,6 @@ from drf_spectacular.utils import extend_schema
 from django.contrib.auth import authenticate
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import IsAuthenticated, AllowAny
-from rest_framework.authentication import TokenAuthentication
 
 from .serializers import RegisterSerializer, LoginSerializer
 
@@ -58,7 +57,7 @@ class SecureLoginView(APIView):
 
         if user is None:
             return Response(
-                {"detail": "Nieprawidłowe dane logowania."},
+                {"detail": "Nieprawidłowe dane logowania."}, 
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
@@ -74,22 +73,7 @@ class SecureLoginView(APIView):
             status=status.HTTP_200_OK,
         )
 
-class LogoutView(APIView):
-    authentication_classes = [TokenAuthentication]
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        token = request.auth
-
-        token.delete()
-
-        return Response(
-            {"message": "Wylogowano pomyślnie"},
-            status=status.HTTP_200_OK,
-        )
-
 class CurrentUserView(APIView):
-    authentication_classes = [TokenAuthentication]
     permission_classes = [IsAuthenticated]
 
     def get(self, request):

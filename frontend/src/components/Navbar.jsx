@@ -1,22 +1,18 @@
-import { Link, useNavigate } from "react-router-dom"
-import { useContext } from "react"
-import { UserContext } from "../context/UserContext"
+import keycloak from "../auth/keycloak"
+import { Link } from "react-router-dom"
 
 function Navbar() {
-  const { currentUser, setCurrentUser } = useContext(UserContext)
-  const navigate = useNavigate()
 
   const handleLogout = () => {
-    setCurrentUser(null)
-    navigate("/")
+    keycloak.logout({ redirectUri: `${window.location.origin}/login` })
   }
 
   return (
     <nav style={styles.nav}>
       <div>
         <h2>Auction App</h2>
-        {currentUser ? (
-          <p style={styles.user}>Zalogowany: {currentUser.name}</p>
+        {keycloak.authenticated ? (
+          <p style={styles.user}>Zalogowany: {keycloak.tokenParsed?.preferred_username}</p>
         ) : (
           <p style={styles.user}>Nie zalogowano</p>
         )}
@@ -24,7 +20,7 @@ function Navbar() {
 
       <div style={styles.links}>
         <Link to="/">Główna</Link>
-        {currentUser ? (
+        {keycloak.authenticated ? (
           <>
             <Link to="/profile" style={styles.linkButton}>
               Mój profil
