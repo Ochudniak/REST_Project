@@ -1,0 +1,25 @@
+{
+  "realm": "auction",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "auction-frontend",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "redirectUris": [
+        "http://localhost:8080/",
+        "http://localhost:8080/login",
+        "http://localhost:8080/profile"
+      ],
+      "webOrigins": [
+        "http://localhost:8080"
+      ],
+      "attributes": {
+        "post.logout.redirect.uris": "http://localhost:8080/login",
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ]
+}

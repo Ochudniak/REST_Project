@@ -1,134 +1,114 @@
-# REST_Project
+# REST_Project — system aukcyjny
 
+Aplikacja do przeglądania i prowadzenia aukcji. Frontend w React komunikuje się z Django REST Framework przez REST API. PostgreSQL przechowuje dane aplikacji, a Keycloak obsługuje logowanie przez OpenID Connect.
 
-Celem projektu jest implementacja rozproszonego systemu aukcyjnego opartego o architekturę REST, umożliwiającego komunikację między frontendem i backendem poprzez API.
+## Funkcje
 
+- Przeglądanie aukcji i filtrowanie według kategorii oraz statusu.
+- Tworzenie aukcji, edycja przez właściciela oraz usuwanie zaplanowanych aukcji.
+- Składanie ofert w czasie trwania aukcji i wyłanianie zwycięzcy.
+- Logowanie, wylogowanie i podgląd danych konta w widoku **Mój profil**.
 
-## Spis treści
+## Architektura
 
-1. Technologie
-2. Funkcjonalności
-3. Uruchomienie lokalne
-4. Uruchomienie backendu przez Docker
-5. Wdrożenie aplikacji w chmurze
+| Usługa | Technologia | Rola w środowisku lokalnym |
+| --- | --- | --- |
+| `frontend` | React, Vite, Nginx | Interfejs na [localhost:8080](http://localhost:8080) |
+| `backend` | Python 3.12, Django REST Framework | API na [localhost:8001](http://localhost:8001/api/docs/) |
+| `db` | PostgreSQL 17 | Baza aukcji, ofert i użytkowników Django w sieci Compose |
+| `keycloak_data` | Keycloak 26.8.2 | Usługa tożsamości na [localhost:8081](http://localhost:8081/admin/) |
 
+Konto z realmu `auction` loguje się przez klienta `auction-frontend`. Frontend wysyła token dostępu w nagłówku `Authorization: Bearer …`. Django weryfikuje token przy użyciu kluczy publicznych Keycloak pobieranych przez sieć Compose i stosuje reguły dostępu do poszczególnych zasobów.
 
-## 1. Technologie
+Ścieżka `/profile` otwiera ekran Reacta, który pobiera dane przez `GET /api/auth/me/`. Po wylogowaniu Keycloak odsyła przeglądarkę na `/login`.
 
-- Backend: Django REST Framework  
-- Frontend: React  
-- Baza danych: SQLite
-- Dokumentacja API: 
-  - Swagger (/api/docs/)
-  - OpenAPI Schema (/api/schema/)
-  - ReDoc (/api/redoc/)
-  -  bardziej szczegółowa dokumentacja (np. ERD) znajduje się w folderze [docs](https://github.com/anahoreth1/REST_Project/tree/main/docs)
-- Docker: używany do uruchamiania backendu
-- Wdrożenie w chmurze:
-  - backend: platforma Render ([link](https://render.com/))
-  - frontend: GitHub Pages  
+## Uruchomienie lokalne
 
+Potrzebujesz Git oraz uruchomionego Docker Engine z Compose v2. Na Windowsie możesz użyć Docker Desktop. Node.js, npm i Bash są też potrzebne, jeśli uruchamiasz lokalny pipeline.
 
-## 2. Funkcjonalności
+1. Sklonuj repozytorium i przejdź do katalogu z plikiem Compose.
 
-- Rejestracja i logowanie użytkownika
-- Tworzenie, pobieranie, edycja i usuwanie aukcji
-- Filtrowanie aukcji po kategorii i statusie
-- Składanie ofert na aukcje
-- Automatyczne ustawianie statusu aukcji (`planned`, `active`, `ended`)
-- Blokada składania ofert przed rozpoczęciem aukcji oraz po jej zakończeniu
-- Walidacja danych (np. dla aukcji pole `start_date` musi być wcześniejsze niż `end_date`)
-- Testy jednostkowe
+   ```bash
+   git clone https://github.com/Ochudniak/REST_Project.git
+   cd REST_Project
+   git switch feature/pipeline
+   cd backend/auction_system
+   ```
 
+2. Utwórz plik `.env` obok `compose.yaml` i zastąp przykładowe wartości własnymi danymi lokalnymi.
 
-## 3. Uruchomienie lokalne
+   ```dotenv
+   DJANGO_SECRET_KEY=<wlasny-klucz-django>
+   POSTGRES_PASSWORD=<wlasne-haslo-postgresql>
+   KEYCLOAK_ADMIN=<nazwa-administratora-keycloak>
+   KEYCLOAK_ADMIN_PASSWORD=<wlasne-haslo-administratora>
+   ```
 
-### 3.1. Backend
+   Plik `.env` oraz pełne eksporty Keycloak z działającej instancji przechowuj poza historią Git. Plik startowy realmu może być wersjonowany, jeśli zawiera wyłącznie konfigurację bez danych logowania i kluczy prywatnych.
+
+3. Uruchom usługi i sprawdź ich stan.
+
+   ```bash
+   docker compose up -d --build
+   docker compose ps
+   ```
+
+   Backend wykonuje migracje przy starcie. Logi możesz sprawdzić poleceniem `docker compose logs --tail 60 backend keycloak_data`.
+
+4. Przygotuj realm według sekcji poniżej. Następnie w [panelu Keycloak](http://localhost:8081/admin/) zaloguj się administratorem z `.env`. W realmie `auction` dodaj konto w **Users** i ustaw mu hasło w **Credentials**. Na [stronie logowania](http://localhost:8080/login) kliknij **Zaloguj przez Keycloak** i użyj tego konta.
+
+### Konfiguracja realmu
+
+W konfiguracji z `--import-realm` usługa `keycloak_data` montuje plik `backend/auction_system/auction-realm.json` i importuje z niego realm przy pierwszym starcie na pustej bazie. Konta testowe zakłada się osobno. Jeśli realm już istnieje, Keycloak zachowuje jego bieżącą konfigurację z wolumenu.
+
+Jeśli w używanej rewizji `compose.yaml` uruchamia Keycloak przez samo `start-dev`, skonfiguruj realm w panelu. Utwórz `auction` i publicznego klienta OpenID Connect `auction-frontend` z włączonym **Standard flow**, wyłączonym **Client authentication** i PKCE `S256`.
+
+| Pole klienta | Wartość lokalna |
+| --- | --- |
+| Valid redirect URIs | `http://localhost:8080/`, `http://localhost:8080/login`, `http://localhost:8080/profile` |
+| Valid post logout redirect URIs | `http://localhost:8080/login` |
+| Web origins | `http://localhost:8080` |
+
+Wolumeny `postgres_data` i `keycloak_data` przechowują odpowiednio dane aplikacji i konfigurację tożsamości między uruchomieniami. Aby zatrzymać usługi z zachowaniem danych, użyj `docker compose stop`.
+
+## API
+
+Dokumentacja jest dostępna lokalnie jako [Swagger UI](http://localhost:8001/api/docs/), [ReDoc](http://localhost:8001/api/redoc/) i [schemat OpenAPI](http://localhost:8001/api/schema/).
+
+| Metoda i ścieżka | Zastosowanie |
+| --- | --- |
+| `GET /api/auth/me/` | Dane zalogowanego użytkownika |
+| `GET /api/auctions/` | Lista aukcji z opcjonalnymi filtrami `category` i `status` |
+| `POST /api/auctions/` | Utworzenie aukcji |
+| `GET /api/auctions/{id}/` | Szczegóły aukcji |
+| `PUT /api/auctions/{id}/`, `PATCH /api/auctions/{id}/`, `DELETE /api/auctions/{id}/` | Zarządzanie aukcją zgodnie z jej statusem i uprawnieniami |
+| `GET /api/auctions/{id}/bids/`, `POST /api/auctions/{id}/bids/` | Lista i składanie ofert |
+
+Aby sprawdzić logowanie, otwórz bezpośrednio `/api/auth/me/` na porcie `8001`. Żądanie bez tokenu powinno otrzymać `401`. Po zalogowaniu otwórz **Mój profil** na porcie `8080` i w zakładce **Network** odszukaj żądanie do tego samego endpointu ze statusem `200`.
+
+## Testy i pipeline
+
+Z katalogu `backend/auction_system` możesz uruchomić testy Django w kontenerze.
 
 ```bash
-cd backend/auction_system
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver
+docker compose run --rm backend python manage.py test
 ```
 
-Przykład backendu po uruchomieniu:
-
-* Otwórz stronę http://127.0.0.1:8000/api/users/
-* Do pola **Content** dodaj:
-
-```json
-{
-  "email": "test@example.com",
-  "name": "John Doe",
-  "password": "12345678"
-}
-```
-* Naciśnij przycisk "Post"
-
-
-### 3.2. Frontend
-
-Przed uruchomieniem frontendu lokalnie należy utworzyć plik `.env` w folderze `frontend` na podstawie pliku `.env.example`.
-
-```
-cd frontend
-npm install
-npm run dev
-```
-
-Przykład frontendu po uruchomieniu:
-* Otwórz stronę http://localhost:5173/REST_Project/
-* Sprawdź, czy frontend działa poprawnie
-
-
-### 4. Uruchomienie backendu przez Docker
-
-Uruchomienie backendu za pomocą Dockera stanowi dodatkową możliwość uruchomienia aplikacji w kontenerze.
+W tym samym katalogu uruchom cały pipeline. Na Windowsie użyj **Git Bash**.
 
 ```bash
-cd backend/auction_system
-docker build -t auction-backend .
-docker run -p 8000:8000 auction-backend
+bash ./pipeline.sh
 ```
 
-Przykład backendu po uruchomieniu przez Docker:
+Skrypt buduje obrazy Compose, uruchamia testy Django, instaluje zależności frontendu przez `npm ci`, wykonuje lint i build, a następnie uruchamia usługi przez `docker compose up -d`. Błąd testów, lintu lub buildu zatrzymuje skrypt przed końcowym uruchomieniem usług.
 
-* Otwórz stronę:
-  http://127.0.0.1:8000/api/users/
+GitHub Actions ma dwa osobne workflow. [Backend Tests](.github/workflows/backend-tests.yml) uruchamia testy Django z PostgreSQL po pushu na gałąź inną niż `main`. [Deploy Frontend](.github/workflows/deploy.yml) po pushu na `main` uruchamia testy, lint i build oraz publikuje statyczny frontend w GitHub Pages. Pełny zestaw aplikacji, bazy i Keycloak uruchamiasz lokalnie przez Compose.
 
-* Do pola **Content** dodaj:
+## Układ repozytorium
 
-```json
-{
-  "email": "test@example.com",
-  "name": "John Doe",
-  "password": "12345678"
-}
-```
-* Naciśnij przycisk "Post"
-
-
-## 5. Wdrożenie aplikacji w chmurze
-
-GitHub Actions realizuje automatyczne wdrażanie aplikacji (workflow jest dostępny tutaj: [link](https://github.com/anahoreth1/REST_Project/tree/main/.github/workflows)). 
-
-Każdy commit do gałęzi `main` powoduje automatyczną aktualizację backendu i frontendu w chmurze.
-
-* Frontend: https://anahoreth1.github.io/REST_Project/
-* Backend (API): https://rest-project-backend.onrender.com/api/
-
-Przykład działania backendu w chmurze:
-
-* Otwórz stronę https://rest-project-backend.onrender.com/api/
-* Do pola **Content** dodaj:
-
-```json
-{
-  "email": "test@example.com",
-  "name": "John Doe",
-  "password": "12345678"
-}
-```
-
-* Naciśnij przycisk ""POST".
+| Katalog | Zawartość |
+| --- | --- |
+| [backend/auction_system](backend/auction_system/) | API Django, modele, migracje, testy, Compose i skrypt pipeline’u |
+| [frontend](frontend/) | React, konfiguracja Vite oraz obraz Nginx |
+| [.github/workflows](.github/workflows/) | Automatyzacja testów i publikacji frontendu |
+| [docs](docs/) | Dodatkowa dokumentacja projektowa |

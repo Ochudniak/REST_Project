@@ -102,8 +102,8 @@ class AuthenticationTests(APITestCase):
         response = self.client.get(reverse("current-user"))
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_profile_with_valid_token(self):
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
+    def test_profile_for_authenticated_user(self):
+        self.client.force_authenticate(user=self.user)
         response = self.client.get(reverse("current-user"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -115,17 +115,4 @@ class AuthenticationTests(APITestCase):
     def test_profile_with_invalid_token(self):
         self.client.credentials(HTTP_AUTHORIZATION="Token invalid")
         response = self.client.get(reverse("current-user"))
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_logout_revokes_token(self):
-        self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
-        response = self.client.post(reverse("logout"))
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertFalse(Token.objects.filter(user=self.user).exists())
-        response = self.client.get(reverse("current-user"))
-        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
-
-    def test_logout_without_token(self):
-        response = self.client.post(reverse("logout"))
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)

@@ -18,7 +18,6 @@ def update_auctions():
 
 
 class AuctionListCreateView(generics.ListCreateAPIView):
-    authentication_classes = [TokenAuthentication]
     permission_classes = [IsAuthenticated]
     serializer_class = AuctionSerializer
 
@@ -42,7 +41,6 @@ class AuctionListCreateView(generics.ListCreateAPIView):
         return queryset
 
 class AuctionDetailView(generics.RetrieveUpdateDestroyAPIView):
-    authentication_classes = [TokenAuthentication]
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
     serializer_class = AuctionSerializer
 
